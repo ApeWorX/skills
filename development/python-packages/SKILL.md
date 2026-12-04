@@ -124,6 +124,65 @@ Test organization is important for the project,
 we typically segregate our test suite into "functional" (unit-level) tests and "integration" (system-level) tests.
 Doing this makes it easy to run only the relevant tests when developing a new feature.
 
+### Repository Files Inherited from `ApeWorX/.github`
+
+The [`ApeWorX/.github`](https://github.com/ApeWorX/.github) repository provides organization-wide defaults
+for every ApeWorX repo. A file with the same name in a project repo **replaces** the org default entirely,
+so these files drift out of date in every repo that carries its own copy.
+
+**Do not add these to a project repo** (and remove them when modernizing an existing one):
+
+1. `.github/ISSUE_TEMPLATE/` (any `bug.md`, `feature.md`, `work-item.md`, `*.yml` forms, or `config.yml`)
+2. `.github/PULL_REQUEST_TEMPLATE.md`
+3. `SECURITY.md`, `.github/FUNDING.yml`, or a `CONTRIBUTING.md` that only repeats the org one
+
+If a project truly needs something different, change it in `ApeWorX/.github` so every repo gets it.
+
+### GitHub Actions
+
+Keep CI to the standard workflow set, and copy it from a recently modernized repo
+(e.g. [`ape-sonic`](https://github.com/ApeWorX/ape-sonic)) rather than writing it from scratch:
+
+| File | Contents |
+|------|----------|
+| `.github/workflows/test.yaml` | Jobs `linting`, `type-check` and `functional` (`os` x Python 3.10-3.14 matrix) only |
+| `.github/workflows/prtitle.yaml` | Thin caller of `ApeWorX/.github/.github/workflows/prtitle.yaml@main`, copied verbatim from the usage note at the top of that file |
+| `.github/workflows/commitlint.yaml` | Same as the org `commitlint.yaml` |
+| `.github/workflows/draft.yaml` + `.github/release-drafter.yml` | Release Drafter |
+| `.github/workflows/publish.yaml` | Thin caller of the org `ApeWorX/.github/.github/actions/publish@main` composite action |
+| `.github/workflows/docs.yaml` | Only if the project has `docs/` |
+
+**Important Notes**
+
+1. Job names are the repository ruleset's required status checks (`linting`, `type-check`,
+   `functional (<os>, <python>)`, `check-title / check`).
+   Do not rename these jobs, change the PR title caller's trigger or job id, or inline the commitlint step,
+   or the required checks will stop reporting and block every PR.
+2. **Do not add "package smoke test" jobs.** That means no `package` / `build` / `wheel` / `sdist` job that runs
+   `uv build` or `python -m build`, pins a minimum `setuptools` with `--build-constraint`, runs `twine check`,
+   or installs the built wheel into a scratch venv to import it or check `py.typed`.
+   The test suite already imports the package, and the org publish action builds the sdist and wheel on release.
+   These jobs only add CI minutes and per-repo drift.
+3. Do not add other extra workflows (CodeQL, stale PRs, Dependabot, benchmarks) or extra jobs unless a maintainer asks.
+4. Use `astral-sh/setup-uv` with `uv run --group <group> ...`, and never commit `uv.lock`
+   (keep it in `.gitignore`, and do not use `uv run --locked` / `uv sync --locked` in CI).
+5. Use only the standard `test`, `lint`, `docs` and `dev` dependency groups (no extra groups like `style`).
+6. In `.pre-commit-config.yaml`, use the upstream hook repos (`pre-commit-hooks`, `ruff-pre-commit`,
+   `mirrors-mypy`, `mdformat`, `commitlint`), not `repo: local` hooks that shell out to `uv run`.
+   Pre-commit should work without uv.
+7. When modernizing an existing repo, diff it against the reference repo and **remove** anything the reference
+   doesn't have. Don't add new checks "for safety."
+8. **Do not add new workflows triggered by `pull_request_target`**
+   (or by `workflow_run` / `issue_comment` that act on PR code).
+   The org allows `pull_request_target` org-wide via an Actions event policy,
+   so these workflows run with the base repository's trust.
+   The only allowed use is the standard PR title caller
+   (`ApeWorX/.github/.github/workflows/prtitle.yaml@main`),
+   with `permissions: contents: read` and no `secrets: inherit`.
+   Never check out, build, or run PR head code in a privileged workflow,
+   and never set `allow-unsafe-pr-checkout`.
+   Use `pull_request` for anything that runs PR code.
+
 ### Private Repositories and CI
 
 New projects typically start as a **private** repository,
