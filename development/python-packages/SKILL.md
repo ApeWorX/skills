@@ -146,7 +146,7 @@ Keep CI to the standard workflow set, and copy it from a recently modernized rep
 | File | Contents |
 |------|----------|
 | `.github/workflows/test.yaml` | Jobs `linting`, `type-check` and `functional` (`os` x Python 3.10-3.14 matrix) only |
-| `.github/workflows/prtitle.yaml` | Thin caller of `ApeWorX/.github/.github/workflows/prtitle.yaml@main`, copied verbatim from the usage note at the top of that file |
+| `.github/workflows/prtitle.yaml` | Thin caller of `ApeWorX/.github/.github/workflows/prtitle.yaml@main` on `pull_request` (see the snippet below) |
 | `.github/workflows/commitlint.yaml` | Same as the org `commitlint.yaml` |
 | `.github/workflows/draft.yaml` + `.github/release-drafter.yml` | Release Drafter |
 | `.github/workflows/publish.yaml` | Thin caller of the org `ApeWorX/.github/.github/actions/publish@main` composite action |
@@ -172,16 +172,26 @@ Keep CI to the standard workflow set, and copy it from a recently modernized rep
    Pre-commit should work without uv.
 7. When modernizing an existing repo, diff it against the reference repo and **remove** anything the reference
    doesn't have. Don't add new checks "for safety."
-8. **Do not add new workflows triggered by `pull_request_target`**
-   (or by `workflow_run` / `issue_comment` that act on PR code).
-   The org allows `pull_request_target` org-wide via an Actions event policy,
-   so these workflows run with the base repository's trust.
-   The only allowed use is the standard PR title caller
-   (`ApeWorX/.github/.github/workflows/prtitle.yaml@main`),
-   with `permissions: contents: read` and no `secrets: inherit`.
+8. **Never use `pull_request_target`**, including on the PR title caller
+   (or `workflow_run` / `issue_comment` that act on PR code).
+   Those triggers run with the base repository's trust.
+   The PR title caller must use `pull_request` with `permissions: contents: read`
+   and no `secrets: inherit`:
+
+   ```yaml
+   name: PR Title
+   on:
+     pull_request:
+       types: [opened, edited, synchronize, reopened]
+   permissions:
+     contents: read
+   jobs:
+     check-title:
+       uses: ApeWorX/.github/.github/workflows/prtitle.yaml@main
+   ```
+
    Never check out, build, or run PR head code in a privileged workflow,
    and never set `allow-unsafe-pr-checkout`.
-   Use `pull_request` for anything that runs PR code.
 
 ### Private Repositories and CI
 
