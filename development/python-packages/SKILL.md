@@ -51,7 +51,7 @@ When creating a new project, use the following folder structure to organize the 
 │   ├── __main__.py                 # CLI command for package (if applicable), top-level `click.Group` must be `cli`
 │   ├── py.typed                    # Marker that the package ships type information
 │   └── ...                         # Other package files (`types.py`, etc.)
-├── tests/                          # Tests run with `pytest`
+├── tests/                          # Tests run with `pytest` or `ape test` (if an Ape project)
 │   ├── conftest.py                 # Fixtures needed to run tests
 │   ├── functional/                 # Organize functional/unit tests here
 │   │   └── test_[component].py     # Test a specific functional component from the package
@@ -147,7 +147,7 @@ It is important that this file have relevant information for downstream users in
 **Important Notes**
 
 1. It should contain an "Installation" section, which must describe dependencies required to use it
-   (e.g. whether it is a framework plugin or requires another package to be installed).
+   (e.g. whether it is an Ape Framework plugin or requires another package to be installed).
 2. It should contain a "Usage Guide" section, which must describe the basic usage of the top-level exports from the package.
 3. If documentation is configured for the project, this can become the "Quickstart Userguide" for the project.
 
@@ -243,7 +243,7 @@ and never set `allow-unsafe-pr-checkout`.
 ## Publishing and Releases
 
 1. Publish to PyPI with [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (OIDC) instead of long-lived API tokens
-2. Before the first release, configure a trusted publisher on PyPI for the project,
+2. Before the first release, configure a trusted publisher on PyPI for the project (or use a temporary publisher),
    naming the GitHub repository, the publish workflow file, and the environment (only if the workflow uses one).
    Until this is set up, the publish job fails
 3. Give the publish job `permissions: id-token: write` so it can request the OIDC token

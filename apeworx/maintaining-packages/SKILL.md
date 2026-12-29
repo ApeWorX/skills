@@ -171,8 +171,6 @@ This overrides the general lockfile advice in `python-packages`.
 
 ## Python Version Support
 
-The current ApeWorX Python floor is **3.10**.
-
 Follow the Python version guidance in `python-packages`, including keeping `requires-python`,
 the classifiers, ruff's `target-version`, and the CI matrix in sync.
 
@@ -180,7 +178,7 @@ How far back a package supports depends on its usage:
 
 - Core libraries, Ape and its plugins, and other widely used libraries we maintain
   should support the minimum supported Python version as best as possible
-- A lesser-used package may set a higher floor,
+- A lesser-used package may set a higher floor if it needs a feature only available on a more recent Python version,
   as long as it is not a dependency of one of our more popular libraries
 
 ## Private Repositories and CI
