@@ -50,6 +50,15 @@
       "skills": [
         "./silverback/writing-bots"
       ]
+    },
+    {
+      "name": "apeworx",
+      "description": "Skills for contributors and maintainers of repositories in the ApeWorX GitHub organization",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./apeworx/maintaining-packages"
+      ]
     }
   ]
 }

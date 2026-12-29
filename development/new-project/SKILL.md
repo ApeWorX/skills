@@ -127,4 +127,5 @@ After user reviews the architecture:
 - Don't create overly complex structures for simple projects
 - Don't skip documentation fetching - APIs and best practices change
 - Don't forget to specify where additional skills/docs are needed
-- Don't add macOS runners to CI while the repository is private (see `development/python-packages`)
+- Follow the `development/python-packages` skill for project layout, packaging, and tooling
+- Don't add macOS runners to CI while the repository is private (see `apeworx/maintaining-packages` for ApeWorX repositories)
