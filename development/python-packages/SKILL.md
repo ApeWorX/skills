@@ -134,6 +134,11 @@ Use only the standard `test`, `lint`, `docs` and `dev` dependency groups (no ext
    it should work with `pip`, `uv`, or any other standards-compliant installer.
    Do not add `[tool.uv]` settings that change how the project is built or installed.
 
+4. Do not declare or cap a dependency that the package does not import
+   just to constrain the requirements of one of its own dependencies.
+   For example, Ape's old `numpy<2` cap forced NumPy to build from source on Python 3.13+ and on Windows,
+   even though Ape did not import NumPy directly.
+
 #### **`README.md`**
 
 This file is used on Github to display top-level information about project, how it should be used, etc.

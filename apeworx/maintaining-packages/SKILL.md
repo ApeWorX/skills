@@ -51,10 +51,14 @@ Keep CI to the standard workflow set, and copy it from a recently modernized ref
 
 **Important Notes**
 
-1. Job names are the repository ruleset's required status checks (`linting`, `type-check`,
-   `functional (<os>, <python>)`, `check-title / check`).
-   Do not rename these jobs, change the PR title caller's trigger or job id, or inline the commitlint step,
+1. Keep the job names that the repository's ruleset already requires as status checks.
+   Check the repository's ruleset before changing job names.
+   Do not change the PR title caller's trigger or job id, or inline the commitlint step,
    or the required checks will stop reporting and block every PR.
+   `ApeWorX/ape` core is an exception to the standard workflow set:
+   its ruleset requires `test (<os>, <py>)`, `build (<py>, full|slim)`, `docs`, `fuzzing`, and `validate-pr`
+   (along with `linting` and `type-check`),
+   and it has its own `codeql.yml`, `stale-prs.yml`, and `build.yaml`. Preserve these.
 2. If a change adds, removes, or renames matrix entries or jobs (e.g. adding a new Python version,
    dropping an unsupported one, or adding macOS runners),
    the repository ruleset's required checks must be updated by a maintainer after the change merges.
@@ -68,7 +72,20 @@ Keep CI to the standard workflow set, and copy it from a recently modernized ref
 5. Use `astral-sh/setup-uv` with `uv run --group <group> ...`.
 6. For Ape plugins, the test job runs the suite with `uv run ape test` (e.g. `uv run --group test ape test`).
 7. When modernizing an existing repo, diff it against the reference repo and **remove** anything the reference
-   doesn't have. Don't add new checks "for safety."
+   doesn't have. Don't add new checks "for safety." Preserve repository-specific exceptions such as `ApeWorX/ape` core.
+8. Trigger test workflows on `push: branches: [main]` plus `pull_request`,
+   not on a bare `push` plus `pull_request`:
+
+   ```yaml
+   on:
+     push:
+       branches: [main]
+     pull_request:
+   ```
+
+   Otherwise, a push to a PR branch in the same repository runs the matrix twice.
+   The `github.head_ref || github.run_id` concurrency group does not cancel the duplicate,
+   because `github.head_ref` is empty for `push` events.
 
 ### PR Title Caller
 
@@ -123,6 +140,22 @@ jobs:
 Before a repository's first release, a trusted publisher must be configured on PyPI
 for the repository and the `publish.yaml` workflow, with no environment.
 
+### Docs Workflow
+
+In the docs workflow, after installing the documentation dependencies, add the virtual environment to `$GITHUB_PATH`
+so that the virtual environment and `sphinx-ape` are available in later steps
+(see `ape-foundry`'s [`.github/workflows/docs.yaml`](https://github.com/ApeWorX/ape-foundry/blob/main/.github/workflows/docs.yaml)):
+
+```yaml
+- name: Install Dependencies
+  run: uv sync --group docs
+
+- name: Add venv to PATH
+  run: echo "${{ github.workspace }}/.venv/bin" >> $GITHUB_PATH
+```
+
+Do not use `source .venv/bin/activate`, which only affects the step it runs in.
+
 ## Lockfiles
 
 ApeWorX libraries intentionally do **not** commit `uv.lock`.
@@ -137,6 +170,8 @@ This overrides the general lockfile advice in `python-packages`.
    Open lower bounds are not install failures, since nothing pins the resolved versions
 
 ## Python Version Support
+
+The current ApeWorX Python floor is **3.10**.
 
 Follow the Python version guidance in `python-packages`, including keeping `requires-python`,
 the classifiers, ruff's `target-version`, and the CI matrix in sync.
