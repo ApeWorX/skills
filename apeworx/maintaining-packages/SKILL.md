@@ -44,7 +44,6 @@ Keep CI to the standard workflow set, and copy it from a recently modernized ref
 |------|----------|
 | `.github/workflows/test.yaml` | Jobs `linting`, `type-check` and `functional` (`os` x Python version matrix) only |
 | `.github/workflows/prtitle.yaml` | Thin caller of `ApeWorX/.github/.github/workflows/prtitle.yaml@main` on `pull_request` (see the snippet below) |
-| `.github/workflows/commitlint.yaml` | Same as the org `commitlint.yaml` |
 | `.github/workflows/draft.yaml` + `.github/release-drafter.yml` | Release Drafter |
 | `.github/workflows/publish.yaml` | Thin caller of the org `ApeWorX/.github/.github/actions/publish@main` composite action (see the snippet below) |
 | `.github/workflows/docs.yaml` | Only if the project has `docs/` |
@@ -53,7 +52,7 @@ Keep CI to the standard workflow set, and copy it from a recently modernized ref
 
 1. Keep the job names that the repository's ruleset already requires as status checks.
    Check the repository's ruleset before changing job names.
-   Do not change the PR title caller's trigger or job id, or inline the commitlint step,
+   Do not change the PR title caller's trigger or job id,
    or the required checks will stop reporting and block every PR.
    `ApeWorX/ape` core is an exception to the standard workflow set:
    its ruleset requires `test (<os>, <py>)`, `build (<py>, full|slim)`, `docs`, `fuzzing`, and `validate-pr`
@@ -112,6 +111,10 @@ jobs:
 ```
 
 As described in `python-packages`, never use `pull_request_target` for this or any other workflow that handles PR code.
+
+Rely on this shared PR title check for commit message conventions.
+Do not add a separate commit-message (commitlint) workflow, even if a reference repo still has one,
+and remove existing commit-message workflows when modernizing a repo.
 
 ### Publish Caller
 
@@ -201,15 +204,49 @@ so they will exhaust the quota very quickly.
 **Once the repository is made public:** add `macos-latest` back to the test matrix,
 and have a maintainer add the new required checks to the repository's ruleset.
 
+## Merging and Branch Rules
+
+Keep `main` append-only. Changes normally land through pull requests, and direct pushes to `main` are disabled
+except for maintainer overrides when an urgent fix is needed.
+
+Configure every repository to allow **squash merges only**, with the squash commit title set to the pull request title
+and the commit message left blank. These are per-repository settings.
+The standard ruleset for `main` requires a pull request with one approval, dismisses stale approvals,
+requires the shared PR title check and the repository's other CI checks, and keeps linear history.
+Maintainers use the admin bypass only for exceptional fixes.
+
+### Private Security Advisory Fixes
+
+Test fixes from private security advisories locally before landing them,
+because GitHub Actions do not run in the temporary private forks for advisories.
+Do not use the advisory's **Merge pull request(s)** button:
+it writes a commit titled `Merge commit from fork` and bypasses rulesets.
+
+Instead, a maintainer lands the fix as follows:
+
+1. Check out the advisory fork branch and squash its changes onto `main` into one commit with a conventional title,
+   such as `fix(security): <summary> (GHSA-xxxx-xxxx-xxxx)`, and no body
+2. Push that commit to `main` using the admin bypass
+3. Add the fix by hand to the Release Drafter draft, as described in [Releases](#releases)
+4. Close the advisory fork and publish the advisory
+5. Link the release note entry to the published advisory once it is published
+
 ## Releases
 
 1. Release Drafter keeps a draft release up to date and **rewrites it on every push to `main`**.
    If you edit the draft (e.g. to change its version or notes), publish it before the next merge to `main`,
    or the edits may be overwritten
-2. Publish releases as GitHub releases with auto-generated release notes
-   (use the existing draft rather than creating a duplicate)
-3. Mark stable releases as **Latest**
-4. Alpha and beta releases stay on their channel and only bump the number
+2. Publish the existing Release Drafter draft and keep its notes, which are built from merged pull request titles.
+   Do not replace them with GitHub's auto-generated notes (such as `gh release create --generate-notes`),
+   and do not create a duplicate release
+3. Release Drafter only includes merged pull requests. Before publishing, add any change that landed
+   without a pull request, such as a security fix pushed directly to `main`,
+   and any change whose pull request is no longer visible.
+   Use the same line format as the other entries and link to the commit,
+   or to the security advisory for a published security fix. Verify the draft still contains these entries
+   after any later push to `main`
+4. Mark stable releases as **Latest**
+5. Alpha and beta releases stay on their channel and only bump the number
    (e.g. `X.Y.Z-alpha.1` to `X.Y.Z-alpha.2`), unless a maintainer decides to move to the next channel
 
 ## Reference Repositories
