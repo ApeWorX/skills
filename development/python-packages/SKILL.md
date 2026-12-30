@@ -1,14 +1,24 @@
 ---
 name: python-packages
 description: |
-  Best practices for developing a Python-based project.
-  Use when creating a new project to ensure best practices according to ApeWorX development standards.
+  Best practices for organizing, packaging, testing, and releasing Python projects,
+  for new projects and for modernizing existing ones.
+  Use when creating, scaffolding, modernizing, or migrating a Python project or package,
+  when setting up or updating `pyproject.toml`, dependency groups, ruff, mypy, prek, or uv,
+  when setting up or fixing CI for a Python project,
+  or when preparing a release or publishing to PyPI.
+  Applies to libraries, applications, CLIs, and other Python projects.
 compatibility: Requires uv installed
 ---
 
 # Overview
 
-This skill specifies best practices for organization and tooling when developing Python projects.
+This skill specifies best practices for organization, tooling, CI, and releases when developing Python projects.
+It applies both when creating a new project and when modernizing an existing one.
+
+> **ApeWorX contributors:** if you are working on a repository in the [ApeWorX](https://github.com/ApeWorX) GitHub organization,
+> also follow the `apeworx-maintainer` skill (`apeworx/maintaining-packages`),
+> which builds on this one with organization-specific conventions.
 
 ## Prerequisites
 
@@ -16,7 +26,17 @@ Before using this skill, verify the user has:
 
 - `uv` installed (https://docs.astral.sh/uv)
 - A name for the project (e.g. `project-name`)
-- An unused PyPI package name for the project (e.g. `package-name`), if developing as a new project
+- An unused PyPI package name for the project (e.g. `package-name`), if developing as a new project that will be published
+
+## Modernizing an Existing Project
+
+When bringing an existing project up to date, apply the same practices as for a new project:
+
+1. Compare the project against this skill and bring `pyproject.toml`, tooling configuration, and CI in line with it
+2. Replace older tooling (e.g. `setup.py`/`setup.cfg`, `flake8`/`black`/`isort`, `requirements-dev.txt`, `pre-commit` as a dependency)
+   with the equivalents described below
+3. Keep the project's existing behavior and public API; modernization should not change what the package does
+4. Remove tooling and configuration that is no longer used, rather than leaving old and new setups side by side
 
 ## Folder Structure
 
@@ -24,23 +44,24 @@ When creating a new project, use the following folder structure to organize the 
 
 ```
 [project-name]/                     # Root of project
-├── pyproject.toml                  # Must include ape plugin entry point (if subcommand defined)
+├── pyproject.toml                  # Project metadata, dependencies, and tool configuration
 ├── README.md                       # Top-level information about the project, must include Usage Guide
-├── [package_name]/                 # Main project Python module
+├── [package_name]/                 # Main project Python module (or under `src/`)
 │   ├── __init__.py                 # Must contain top-level exports for package in `__all__`
 │   ├── __main__.py                 # CLI command for package (if applicable), top-level `click.Group` must be `cli`
+│   ├── py.typed                    # Marker that the package ships type information
 │   └── ...                         # Other package files (`types.py`, etc.)
-├── tests/                          # Tests run with `ape test`
+├── tests/                          # Tests run with `pytest` or `ape test` (if an Ape project)
 │   ├── conftest.py                 # Fixtures needed to run tests
 │   ├── functional/                 # Organize functional/unit tests here
 │   │   └── test_[component].py     # Test a specific functional component from the package
 │   └── integration/                # Organize integration tests here (if there is a CLI or complex integration)
 │       └── test_cli.py             # Test a specific functional component from the package
-└── docs/                           # Project documentation, if requested (managed with `sphinx-ape`)
+└── docs/                           # Project documentation, if requested (e.g. managed with Sphinx)
     ├── methoddocs/                 # Autodocs for package (add important classes, functions, etc.)
     ├── commands/                   # Autodocs for cli commands (if any)
-    ├── userguides/                 # Any specific userguide(s) needed to explain how to use plugin
-    └── conf.py                     # `sphinx-ape` config
+    ├── userguides/                 # Any specific userguide(s) needed to explain how to use the project
+    └── conf.py                     # Sphinx config
 ```
 
 ### Key Files
@@ -53,7 +74,8 @@ for help setting up this file properly.
 
 **Important Notes**
 
-1. We prefer to use `setuptools-scm` to dynamically manage the version of the project using git tags.
+1. We prefer to use `setuptools` as the build backend,
+   and `setuptools-scm` to dynamically manage the version of the project using git tags.
    This makes releasing the package very easy:
 
 ```toml
@@ -71,13 +93,13 @@ dynamic = [ "version" ]
 # NOTE: This is required for `setuptools_scm` to work
 ```
 
-2. We prefer to use `dependency-groups` to manage dev-only dependencies:
+2. We prefer to use `dependency-groups` ([PEP 735](https://peps.python.org/pep-0735/)) to manage dev-only dependencies:
 
 ```toml
 ...
 
 [dependency-groups]
-test = [  # `test` GitHub Action jobs uses this
+test = [  # `test` CI jobs use this
     "pytest>=9.0,<10",  # Preferred testing framework
     "pytest-cov>=4.0,<5",  # Coverage analysis for package
     ...  # NOTE: Any other test-only dependencies
@@ -92,11 +114,11 @@ lint = [
     "mdformat-pyproject>=0.0.2",  # Allows configuring in pyproject.toml
 ]
 docs = [
-    "sphinx-ape>=0.1,<1",  # Our preferred documentation plugin
+    "sphinx",  # Documentation generator (add any Sphinx extensions the docs use)
 ]
 dev = [
     "commitlint",  # Check for adherence to conventionalcommits
-    "pre-commit",  # Ensure that linters are run prior to committing
+    "prek",  # Run pre-commit hooks prior to committing
     "pytest-watch",  # Automatic test watcher/runner
     "pytest-xdist",  # Multi-process test runner
     "ipdb",  # Debugger (Must activate with `export PYTHONBREAKPOINT=ipdb.set_trace`)
@@ -106,6 +128,17 @@ dev = [
 ]
 ```
 
+Use only the standard `test`, `lint`, `docs` and `dev` dependency groups (no extra groups like `style`).
+
+3. Keep `pyproject.toml` tool-agnostic:
+   it should work with `pip`, `uv`, or any other standards-compliant installer.
+   Do not add `[tool.uv]` settings that change how the project is built or installed.
+
+4. Do not declare or cap a dependency that the package does not import
+   just to constrain the requirements of one of its own dependencies.
+   For example, Ape's old `numpy<2` cap forced NumPy to build from source on Python 3.13+ and on Windows,
+   even though Ape did not import NumPy directly.
+
 #### **`README.md`**
 
 This file is used on Github to display top-level information about project, how it should be used, etc.
@@ -113,10 +146,10 @@ It is important that this file have relevant information for downstream users in
 
 **Important Notes**
 
-1. It should contain an "Installation" section, which must describe dependencies required to use it.
-   (Is this an Ape plugin or project requiring `eth-ape` installed? A Silverback bot requiring `silverback` installed?)
+1. It should contain an "Installation" section, which must describe dependencies required to use it
+   (e.g. whether it is an Ape Framework plugin or requires another package to be installed).
 2. It should contain a "Usage Guide" section, which must describe the basic usage of the top-level exports from the package.
-3. If our documentation plugin is configured for the project, this will become the "Quickstart Userguide" for the project.
+3. If documentation is configured for the project, this can become the "Quickstart Userguide" for the project.
 
 #### **`tests/`**
 
@@ -124,92 +157,94 @@ Test organization is important for the project,
 we typically segregate our test suite into "functional" (unit-level) tests and "integration" (system-level) tests.
 Doing this makes it easy to run only the relevant tests when developing a new feature.
 
-### Repository Files Inherited from `ApeWorX/.github`
+Every project should have at least one real test.
+`pytest` exits with code 5 when it collects no tests, so a test job with an empty suite fails in CI.
 
-The [`ApeWorX/.github`](https://github.com/ApeWorX/.github) repository provides organization-wide defaults
-for every ApeWorX repo. A file with the same name in a project repo **replaces** the org default entirely,
-so these files drift out of date in every repo that carries its own copy.
+#### **`.pre-commit-config.yaml`**
 
-**Do not add these to a project repo** (and remove them when modernizing an existing one):
+Use [prek](https://prek.j178.dev/) (or `pre-commit`) to run hooks before committing.
+In `.pre-commit-config.yaml`, use the upstream hook repos (`pre-commit-hooks`, `ruff-pre-commit`,
+`mirrors-mypy`, `mdformat`, `commitlint`), not `repo: local` hooks that shell out to `uv run`.
+The hooks should work without uv.
 
-1. `.github/ISSUE_TEMPLATE/` (any `bug.md`, `feature.md`, `work-item.md`, `*.yml` forms, or `config.yml`)
-2. `.github/PULL_REQUEST_TEMPLATE.md`
-3. `SECURITY.md`, `.github/FUNDING.yml`, or a `CONTRIBUTING.md` that only repeats the org one
+### Typing
 
-If a project truly needs something different, change it in `ApeWorX/.github` so every repo gets it.
+Use [PEP 604](https://peps.python.org/pep-0604/) union syntax (`X | Y`, `X | None`)
+instead of `typing.Union` and `typing.Optional`,
+and built-in generics (`list[str]`, `dict[str, int]`) instead of `typing.List` and `typing.Dict`.
+Ship a `py.typed` marker so downstream users get the package's type information.
 
-### GitHub Actions
+## Python Versions
 
-Keep CI to the standard workflow set, and copy it from a recently modernized repo
-(e.g. [`ape-sonic`](https://github.com/ApeWorX/ape-sonic)) rather than writing it from scratch:
+Support the **minimum supported Python version** and every newer version that is still supported.
 
-| File | Contents |
-|------|----------|
-| `.github/workflows/test.yaml` | Jobs `linting`, `type-check` and `functional` (`os` x Python 3.10-3.14 matrix) only |
-| `.github/workflows/prtitle.yaml` | Thin caller of `ApeWorX/.github/.github/workflows/prtitle.yaml@main` on `pull_request` (see the snippet below) |
-| `.github/workflows/commitlint.yaml` | Same as the org `commitlint.yaml` |
-| `.github/workflows/draft.yaml` + `.github/release-drafter.yml` | Release Drafter |
-| `.github/workflows/publish.yaml` | Thin caller of the org `ApeWorX/.github/.github/actions/publish@main` composite action |
-| `.github/workflows/docs.yaml` | Only if the project has `docs/` |
+1. Set `requires-python` to the minimum supported Python version (e.g. `requires-python = ">=3.X"`)
+2. List each supported version in the `Programming Language :: Python :: 3.X` classifiers
+3. Set ruff's `target-version` to the minimum supported version (e.g. `py3X`)
+4. Test every supported version in the CI matrix, starting at the minimum supported version
+5. Keep all four in sync: when the floor changes, update `requires-python`, the classifiers,
+   `target-version`, and the CI matrix together
 
-**Important Notes**
+Each Python version has an end of security support date (see the [Python version status page](https://devguide.python.org/versions/)).
+Some time after a version passes that date, drop it as unsupported and raise the minimum supported Python version.
 
-1. Job names are the repository ruleset's required status checks (`linting`, `type-check`,
-   `functional (<os>, <python>)`, `check-title / check`).
-   Do not rename these jobs, change the PR title caller's trigger or job id, or inline the commitlint step,
-   or the required checks will stop reporting and block every PR.
-2. **Do not add "package smoke test" jobs.** That means no `package` / `build` / `wheel` / `sdist` job that runs
-   `uv build` or `python -m build`, pins a minimum `setuptools` with `--build-constraint`, runs `twine check`,
-   or installs the built wheel into a scratch venv to import it or check `py.typed`.
-   The test suite already imports the package, and the org publish action builds the sdist and wheel on release.
-   These jobs only add CI minutes and per-repo drift.
-3. Do not add other extra workflows (CodeQL, stale PRs, Dependabot, benchmarks) or extra jobs unless a maintainer asks.
-4. Use `astral-sh/setup-uv` with `uv run --group <group> ...`, and never commit `uv.lock`
-   (keep it in `.gitignore`, and do not use `uv run --locked` / `uv sync --locked` in CI).
-5. Use only the standard `test`, `lint`, `docs` and `dev` dependency groups (no extra groups like `style`).
-6. In `.pre-commit-config.yaml`, use the upstream hook repos (`pre-commit-hooks`, `ruff-pre-commit`,
-   `mirrors-mypy`, `mdformat`, `commitlint`), not `repo: local` hooks that shell out to `uv run`.
-   Pre-commit should work without uv.
-7. When modernizing an existing repo, diff it against the reference repo and **remove** anything the reference
-   doesn't have. Don't add new checks "for safety."
-8. **Never use `pull_request_target`**, including on the PR title caller
-   (or `workflow_run` / `issue_comment` that act on PR code).
-   Those triggers run with the base repository's trust.
-   The PR title caller must use `pull_request` with `permissions: contents: read`
-   and no `secrets: inherit`:
+## uv Workflow
 
-   ```yaml
-   name: PR Title
-   on:
-     pull_request:
-       types: [opened, edited, synchronize, reopened]
-   permissions:
-     contents: read
-   jobs:
-     check-title:
-       uses: ApeWorX/.github/.github/workflows/prtitle.yaml@main
-   ```
+Use `uv` to manage environments and run tools:
 
-   Never check out, build, or run PR head code in a privileged workflow,
-   and never set `allow-unsafe-pr-checkout`.
+- `uv sync --group dev` installs the project with all development dependencies
+- `uv run --group test pytest` runs the tests
+- `uv run --group lint ruff check .` and `uv run --group lint ruff format --check .` lint and check formatting
+- `uv run --group lint mypy .` runs the type checker
+- `uv build` builds the sdist and wheel
 
-### Private Repositories and CI
+In CI, use `astral-sh/setup-uv` and run tools with `uv run --group <group> ...`.
 
-New projects typically start as a **private** repository,
-and stay private until the PyPI package name has been reserved (e.g. by publishing an initial release),
-so that the name can't be claimed by someone else before the project is announced.
+### Lockfiles
 
-GitHub Actions minutes on private repositories count against the organization's limited monthly quota,
-while standard runners on public repositories are free.
-macOS runners are billed at 10x the Linux rate (and each job is rounded up to a full minute),
-so they will exhaust the quota very quickly.
+The general advice is to commit `uv.lock` and use it,
+especially for applications and other projects that are not shipped as packages.
+A committed lockfile makes installs reproducible:
+CI, contributors, and deployments all get the same resolved versions,
+and dependency updates happen deliberately, through a lockfile update.
 
-**While the repository is private:**
+Libraries may choose not to commit a lockfile.
+Without one, each CI run resolves the newest versions allowed by the dependency constraints,
+so a new release of a dependency that breaks the library shows up as a CI failure for the maintainer to handle.
+With one, CI stays reproducible but will not notice new dependency releases until the lockfile is updated.
+If a library does not commit `uv.lock`, add it to `.gitignore` and do not use `--locked` in CI.
 
-1. Only use `ubuntu-latest` runners in CI (keep the full Python version matrix)
-2. Do not add `macos-latest` (or Windows) runners to the test matrix
-3. Add `concurrency` with `cancel-in-progress: true` to avoid paying for superseded runs
+## Continuous Integration
 
-**Once the repository is made public:** add `macos-latest` back to the test matrix,
-and add the new required checks to the repository's ruleset.
+A typical CI setup for a Python project has:
 
+- A lint job (ruff lint, ruff format check, and mdformat)
+- A type-check job (mypy)
+- A test job that runs the test suite across the supported Python versions (and operating systems, if relevant)
+- A check that pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/)
+
+Add `concurrency` with `cancel-in-progress: true` so superseded runs on the same branch or PR are cancelled.
+
+### Pull Request Titles
+
+When PRs are squash-merged, GitHub uses the PR title as the commit header and appends ` (#N)`.
+Commit message linters such as commitlint limit the header to 72 characters,
+so keep PR titles short enough that the title plus the ` (#N)` suffix fits within 72 characters.
+
+### Workflow Security
+
+**Never use `pull_request_target`** for workflows that check out, build, or run code from a pull request
+(nor `workflow_run` or `issue_comment` workflows that act on PR code).
+Those triggers run with the base repository's permissions and secrets,
+so running untrusted PR code in them can expose the repository.
+Use `pull_request` instead, grant only the permissions the workflow needs (e.g. `permissions: contents: read`),
+and never set `allow-unsafe-pr-checkout`.
+
+## Publishing and Releases
+
+1. Publish to PyPI with [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (OIDC) instead of long-lived API tokens
+2. Before the first release, configure a trusted publisher on PyPI for the project (or use a temporary publisher),
+   naming the GitHub repository, the publish workflow file, and the environment (only if the workflow uses one).
+   Until this is set up, the publish job fails
+3. Give the publish job `permissions: id-token: write` so it can request the OIDC token
+4. Publish from a tagged release, and make sure the version in the tag matches the version being published

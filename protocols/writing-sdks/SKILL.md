@@ -18,6 +18,7 @@ Before using this skill, verify the user has:
 - `uv` installed (https://docs.astral.sh/uv)
 - A link to Protocol's official documentation
 - A link to Protocol's Github organization
+- Familiarity with the `development/python-packages` skill for project layout, packaging, and tooling
 
 ### Folder Structure
 

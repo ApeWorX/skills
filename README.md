@@ -7,7 +7,7 @@ Skills for Claude and other LLMs/Agents to help users and agents quickly learn a
 ### Development
 - **new-project** - Architect new Python-based blockchain projects using the Ape framework
 - **spec-interview** - Clarify under-specified project requirements through guided Q&A
-- **python-packages** - Best practices for developing and packaging Python projects
+- **python-packages** - Best practices for developing, packaging, testing, and releasing Python projects, new or existing
 
 ### Ape Framework
 - **protocol-design** - Design smart contract protocols using Ape for development, testing, scripting, and deployment
@@ -19,6 +19,9 @@ Skills for Claude and other LLMs/Agents to help users and agents quickly learn a
 
 ### Silverback
 - **writing-bots** - Write bots to continuously listen and respond to events on blockchain networks
+
+### ApeWorX Maintainers
+- **apeworx-maintainer** - ApeWorX organization conventions for maintaining repositories in the ApeWorX GitHub organization (builds on python-packages)
 
 ## How to Use Skills
 
@@ -64,7 +67,7 @@ Skills are automatically discovered and loaded when you ask Claude for help with
 
 Skills are configured in `.claude-plugin/marketplace.json` for discovery and installation.
 
-See individual skill documentation in `./development/`, `./ape/`, `./protocols/`, and `./silverback/` directories.
+See individual skill documentation in `./development/`, `./ape/`, `./protocols/`, `./silverback/`, and `./apeworx/` directories.
 
 ## License
 

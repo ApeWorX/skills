@@ -35,6 +35,7 @@ Before using this skill, verify the user has:
 - `uv` installed (https://docs.astral.sh/uv)
 - A link to the Tool or Service's official documentation
 - A link to Tool or Service's Github repository
+- Familiarity with the `development/python-packages` skill for project layout, packaging, and tooling
 
 ## Folder Structure
 
